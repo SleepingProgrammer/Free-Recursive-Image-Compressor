@@ -3,22 +3,32 @@ import sys
 import subprocess
 import shutil
 
-try:
-    from PIL import Image
-except ImportError:
-    print("Pillow library is not installed. Please install it by running: pip install Pillow")
-    sys.exit(1)
+from PIL import Image
 
 VALID_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp', '.gif'}
 
-OXIPNG_AVAILABLE = shutil.which("oxipng") is not None
+
+def _find_oxipng():
+    # Prefer oxipng bundled next to the exe so the tool is fully portable
+    if getattr(sys, 'frozen', False):
+        app_dir = os.path.dirname(sys.executable)
+    else:
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+    local = os.path.join(app_dir, "oxipng.exe" if sys.platform == "win32" else "oxipng")
+    if os.path.isfile(local):
+        return local
+    return shutil.which("oxipng")
+
+
+OXIPNG_PATH = _find_oxipng()
+OXIPNG_AVAILABLE = OXIPNG_PATH is not None
 
 
 def compress_png(filepath, temp_filepath):
     if OXIPNG_AVAILABLE:
         # oxipng gives significantly better lossless compression than Pillow alone
         result = subprocess.run(
-            ["oxipng", "-o", "4", "--strip", "safe", "-", "--out", temp_filepath],
+            [OXIPNG_PATH, "-o", "4", "--strip", "safe", "-", "--out", temp_filepath],
             stdin=open(filepath, "rb"),
             capture_output=True
         )
@@ -70,8 +80,38 @@ def compress_image(filepath):
         return False
 
 
+def pick_directory():
+    if getattr(sys, 'frozen', False):
+        exe_dir = os.path.dirname(sys.executable)
+    else:
+        exe_dir = os.path.dirname(os.path.abspath(__file__))
+
+    print("Image Compressor")
+    print()
+    print("  1  Compress images in this folder")
+    print("  2  Choose a folder (drag it onto this window, then press Enter)")
+    print()
+
+    while True:
+        choice = input("Select option: ").strip()
+        if choice == "1":
+            return exe_dir
+        elif choice == "2":
+            print()
+            path = input("Drag a folder here and press Enter: ").strip().strip('"')
+            if os.path.isdir(path):
+                return path
+            print(f"  Not a valid folder: {path}")
+        else:
+            print("  Please press 1 or 2.")
+
+
 def main():
-    target_dir = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
+    if len(sys.argv) > 1:
+        target_dir = sys.argv[1]
+    else:
+        target_dir = pick_directory()
+        print()
 
     if not os.path.isdir(target_dir):
         print(f"Error: Directory '{target_dir}' does not exist.")
