@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 $ProjectDir = $PSScriptRoot
 
-Write-Host "=== Image Compressor Build ===" -ForegroundColor Cyan
+Write-Host "=== ByteSized Build ===" -ForegroundColor Cyan
 
 # Ensure PyInstaller is available
 if (-not (python -m PyInstaller --version 2>$null)) {
@@ -27,7 +27,14 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$Exe = "$ProjectDir\dist\compress_images.exe"
+$Exe = "$ProjectDir\dist\ByteSized.exe"
+
+# Copy Dependencies folder
+if (Test-Path "$ProjectDir\Dependencies") {
+    Write-Host "Copying Dependencies folder..." -ForegroundColor Yellow
+    Copy-Item -Recurse -Force "$ProjectDir\Dependencies" "$ProjectDir\dist\Dependencies"
+}
+
 $Size = [math]::Round((Get-Item $Exe).Length / 1MB, 1)
 Write-Host ""
-Write-Host "Done: dist\compress_images.exe  ($Size MB)" -ForegroundColor Green
+Write-Host "Done: dist\ByteSized.exe  ($Size MB)" -ForegroundColor Green
